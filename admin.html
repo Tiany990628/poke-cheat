@@ -6,10 +6,11 @@
 <title>外掛後台管理</title>
 <style>
   :root{
-    --ink:#1c2430; --muted:#5b6572; --line:#d8dde3; --bg:#f7f8f7; --card:#ffffff;
+    --ink:#000000; --muted:#5b6572; --line:#d8dde3; --bg:#f7f8f7; --card:#ffffff;
     --accent:#486040; --accent-ink:#ffffff; --warn:#a33b2e;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   body{margin:0;background:var(--bg);color:var(--ink);
     font:15px/1.6 -apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
   .wrap{max-width:760px;margin:0 auto;padding:28px 18px 56px}
@@ -21,9 +22,9 @@
   h2{font-size:16px;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
   .row{display:flex;align-items:center;gap:10px;margin:10px 0}
   .row label{flex:0 0 118px;color:var(--ink)}
-  .row input[type=text]{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);
-    border-radius:6px;font-size:14px;background:#fff;color:var(--ink)}
-  .row input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .row input[type=text], .row input[type=password]{flex:1;min-width:0;padding:9px 10px;
+    border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;color:var(--ink)}
+  .row input:focus{outline:2px solid var(--accent);outline-offset:1px}
   .feat{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
   .feat label{display:flex;align-items:center;gap:8px;padding:7px 0;cursor:pointer}
   .switch{margin:4px 0 2px;padding:12px;border:1px solid var(--line);border-radius:8px}
@@ -33,17 +34,18 @@
   .danger label{color:var(--warn)}
   input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
   .danger input[type=checkbox]{accent-color:var(--warn)}
-  .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+  .note{color:var(--muted);font-size:13px;margin:8px 0 0}
   button{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);
-    border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer}
+    border-radius:999px;padding:10px 26px;font-size:15px;cursor:pointer}
   button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button:disabled{opacity:.55;cursor:default}
   button:active{transform:translateY(1px)}
-  textarea{width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;
-    padding:12px;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;
-    background:#fbfbf9;color:var(--ink);resize:vertical}
-  .note{color:var(--muted);font-size:13px}
-  .note li{margin:5px 0}
-  #msg{font-size:13px;color:var(--accent);min-height:20px;margin-top:8px}
+  button.linklike{border:none;background:none;color:var(--accent);padding:0;
+    font-size:13px;text-decoration:underline;border-radius:0}
+  #status, #status-lock{font-size:14px;min-height:22px;margin-top:10px;color:var(--ink)}
+  #status.err, #status-lock.err{color:var(--warn)}
+  #status-lock{margin:0 2px 16px}
+  input[type=file]{font-size:14px}
   @media (max-width:560px){ .feat{grid-template-columns:1fr} .row label{flex-basis:92px} }
 </style>
 </head>
@@ -51,54 +53,74 @@
 <div class="wrap">
   <header>
     <h1>外掛後台管理</h1>
-    <p>編輯遠端設定 config.json。純前端頁面，不含任何帳號、密碼或金鑰。</p>
+    <p>GitHub token 以密碼加密後存在 repo 裡，開頁輸入密碼解鎖就能用；改完按「儲存」直接寫回 GitHub。</p>
   </header>
 
-  <section>
-    <h2>版本與連結</h2>
-    <div class="row"><label for="f-latest">最新版本</label><input type="text" id="f-latest" placeholder="例如 8.6.0"></div>
-    <div class="row"><label for="f-min">最低可用版本</label><input type="text" id="f-min" placeholder="例如 8.5.5"></div>
-    <div class="row"><label for="f-dl">主檔下載網址</label><input type="text" id="f-dl" placeholder="https://…/8.6.0.user.js"></div>
-    <div class="row"><label for="f-sentinel">前哨下載網址</label><input type="text" id="f-sentinel" placeholder="https://…/sentinel.user.js"></div>
-    <div class="row"><label for="f-ann">公告文字</label><input type="text" id="f-ann" placeholder="留空就不顯示"></div>
+  <section id="sec-unlock" hidden>
+    <h2>解鎖</h2>
+    <div class="row"><label for="f-unlock-pw">密碼</label><input type="password" id="f-unlock-pw" placeholder="輸入解鎖密碼" autocomplete="current-password"></div>
+    <button type="button" class="primary" id="btn-unlock">解鎖</button>
+    <p class="note"><button type="button" class="linklike" id="btn-reset-link">忘記密碼？重設 token 與密碼</button></p>
   </section>
 
-  <section>
-    <h2>功能總開關</h2>
-    <div class="feat" id="feat-box"></div>
-    <div class="switch danger">
-      <label><input type="checkbox" id="f-kill"> 全域停用（killSwitch）</label>
-      <small>打開後，所有使用者的外掛功能會全部停用，面板開關按了也不會生效。只在出大事時用。</small>
-    </div>
+  <section id="sec-setup" hidden>
+    <h2>設定（第一次使用，或重設時）</h2>
+    <div class="row"><label for="f-setup-token">GitHub token</label><input type="password" id="f-setup-token" placeholder="貼上 token（只用這一次）" autocomplete="off"></div>
+    <div class="row"><label for="f-setup-pw">設定密碼</label><input type="password" id="f-setup-pw" placeholder="至少 8 個字，建議用一句長一點的話" autocomplete="new-password"></div>
+    <div class="row"><label for="f-setup-pw2">再輸入一次</label><input type="password" id="f-setup-pw2" placeholder="再輸入一次密碼" autocomplete="new-password"></div>
+    <button type="button" class="primary" id="btn-setup">加密並儲存</button>
+    <p class="note">按下後，token 會先在這台裝置上加密（密碼經 PBKDF2／SHA-256 重複 600,000 次衍生金鑰，再用 AES-256-GCM 加密），密文存成 repo 裡的 token.enc.json。token 明文不會寫進任何檔案，也不會存進瀏覽器。</p>
+    <p class="note">要講清楚：token.enc.json 放在公開的 repo，任何人都下載得到密文，但沒有密碼就解不開。這不是絕對安全——密碼太短或太好猜，別人可以慢慢離線試，所以密碼要用夠長、不好猜的一句話。密碼忘了就解不回來，只能用重設的方式換一組新的。</p>
+    <p class="note">token 申請方式：GitHub → Settings → Developer settings → Fine-grained tokens，只選 poke-cheat 這個 repo，Repository permissions 的 Contents 設為 Read and write。</p>
   </section>
 
-  <section>
-    <h2>產生與下載</h2>
-    <div class="btns">
-      <button type="button" id="btn-load-file">讀取現有 config.json</button>
-      <input type="file" id="file-in" accept=".json,application/json" hidden>
-      <button type="button" id="btn-copy">複製 JSON</button>
-      <button type="button" class="primary" id="btn-download">下載 config.json</button>
-    </div>
-    <div id="msg"></div>
-    <p class="note">預覽（下載的內容就是這份；updatedAt 會在下載時自動填入當下時間）：</p>
-    <textarea id="preview" readonly></textarea>
-  </section>
+  <div id="status-lock"></div>
 
-  <section>
-    <h2>怎麼生效</h2>
-    <ul class="note">
-      <li>把下載好的 <b>config.json</b> 和新版 <b>.user.js</b> 主檔（以及前哨檔）放到 GitHub Pages 的同一個資料夾，推上去就生效，不用重裝。</li>
-      <li>外掛每次啟動會自己去讀 config.json：改公告、關功能、推新版提示，都只改這一份檔案就好。</li>
-      <li>downloadUrl / sentinelUrl 要指到 Pages 上實際的檔案網址，檔名對不上就不會提示更新。</li>
-      <li>這個頁面只是產生 config.json 的工具，本身不需要上傳；要上傳也可以，放在同一資料夾即可。</li>
-    </ul>
-  </section>
+  <div id="main-form" hidden>
+    <section>
+      <h2>版本與連結</h2>
+      <div class="row"><label for="f-latest">最新版本</label><input type="text" id="f-latest" placeholder="例如 8.6.3"></div>
+      <div class="row"><label for="f-min">最低可用版本</label><input type="text" id="f-min" placeholder="例如 8.5.5"></div>
+      <div class="row"><label for="f-dl">主檔下載網址</label><input type="text" id="f-dl" placeholder="https://…/8.6.3.user.js"></div>
+      <div class="row"><label for="f-sentinel">前哨下載網址</label><input type="text" id="f-sentinel" placeholder="https://…/sentinel.user.js"></div>
+      <div class="row"><label for="f-ann">公告文字</label><input type="text" id="f-ann" placeholder="留空就不顯示"></div>
+    </section>
+
+    <section>
+      <h2>功能總開關</h2>
+      <div class="feat" id="feat-box"></div>
+      <div class="switch danger">
+        <label><input type="checkbox" id="f-kill"> 全域停用（killSwitch）</label>
+        <small>打開後，所有使用者的外掛功能會全部停用，面板開關按了也不會生效。只在出大事時用。</small>
+      </div>
+    </section>
+
+    <section>
+      <h2>新版檔案（可不選）</h2>
+      <div class="row"><label for="f-jsfile">新版檔案</label><input type="file" id="f-jsfile" accept=".js"></div>
+      <p class="note">選了 .user.js 的話，儲存時會先把檔案傳上 repo，並自動把最新版本與主檔下載網址改成這個檔案的版號與網址，再存設定。沒選就只存設定。</p>
+    </section>
+
+    <section>
+      <button type="button" class="primary" id="btn-save">儲存</button>
+      <div id="status"></div>
+      <p class="note">已解鎖，token 只放在目前頁面的記憶體裡；重新整理頁面就會重新上鎖。</p>
+    </section>
+  </div>
 </div>
 
 <script>
 (function () {
   'use strict';
+  var OWNER = 'Tiany990628';
+  var REPO = 'poke-cheat';
+  var BRANCH = 'main';
+  var CONFIG_PATH = 'config.json';
+  var ENC_PATH = 'token.enc.json';
+  var API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/';
+  var PAGES = 'https://' + OWNER.toLowerCase() + '.github.io/' + REPO + '/';
+  var OLD_TOKEN_KEY = 'pc-admin-gh-token';
+  var PBKDF2_ITER = 600000;
   var FEATURES = [
     ['invincible', '無敵'],
     ['multiplier', '傷害倍增'],
@@ -107,28 +129,139 @@
     ['noCooldown', '無冷卻'],
     ['speed', '倍速'],
     ['questClaim', '領取任務獎勵'],
-    ['migrate', '全角色上雲端']
+    ['migrate', '全角色']
   ];
   var $ = function (id) { return document.getElementById(id); };
+  var configSha = null;
+  var memToken = '';   /* 解出的 token 只放記憶體,不寫任何儲存 */
+  var encObj = null;   /* token.enc.json 的加密結構 */
+
   var featBox = $('feat-box');
   FEATURES.forEach(function (f) {
     var lab = document.createElement('label');
     var cb = document.createElement('input');
     cb.type = 'checkbox'; cb.id = 'feat-' + f[0]; cb.checked = true;
-    cb.addEventListener('change', render);
     lab.appendChild(cb);
     lab.appendChild(document.createTextNode(' ' + f[1]));
     featBox.appendChild(lab);
   });
-  ['f-latest','f-min','f-dl','f-sentinel','f-ann','f-kill'].forEach(function (id) {
-    $(id).addEventListener('input', render);
-    $(id).addEventListener('change', render);
-  });
 
-  function collect(withTime) {
+  function say(t, isErr) {
+    var el = $('status');
+    el.textContent = t || '';
+    el.className = isErr ? 'err' : '';
+  }
+  function sayLock(t, isErr) {
+    var el = $('status-lock');
+    el.textContent = t || '';
+    el.className = isErr ? 'err' : '';
+  }
+  function show(el) { el.hidden = false; }
+  function hide(el) { el.hidden = true; }
+  function token() { return memToken; }
+  function headers() {
+    var h = { 'Accept': 'application/vnd.github+json' };
+    var t = token();
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    return h;
+  }
+
+  /* ---------- base64 (bytes <-> 字串) ---------- */
+  function bytesToB64(bytes) {
+    var bin = '';
+    var CHUNK = 0x8000;
+    for (var i = 0; i < bytes.length; i += CHUNK) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(bin);
+  }
+  function b64ToBytes(b64) {
+    var bin = atob(String(b64).replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function b64encode(str) { return bytesToB64(new TextEncoder().encode(str)); }
+  function b64decode(b64) { return new TextDecoder().decode(b64ToBytes(b64)); }
+
+  /* ---------- WebCrypto: PBKDF2 -> AES-256-GCM ---------- */
+  function deriveKey(password, salt) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: PBKDF2_ITER, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      });
+  }
+  function encryptToken(password, plainToken) {
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return deriveKey(password, salt).then(function (key) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key,
+        new TextEncoder().encode(plainToken));
+    }).then(function (ct) {
+      return { v: 1, salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(ct)) };
+    });
+  }
+  function decryptToken(password, obj) {
+    return deriveKey(password, b64ToBytes(obj.salt)).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(obj.iv) }, key, b64ToBytes(obj.data));
+    }).then(function (pt) {
+      return new TextDecoder().decode(pt);
+    });
+  }
+
+  function ghError(status, body) {
+    var e = new Error('HTTP ' + status);
+    e.status = status;
+    e.ghMessage = (body && body.message) ? String(body.message) : '';
+    return e;
+  }
+  function errCore(e) {
+    if (e && e.status === 401) return '401，token 不對或權限不足';
+    if (e && e.status === 403) return '403，token 權限不足（Contents 要 Read and write）';
+    if (e && e.status === 404) return '404，找不到 repo 或檔案（token 要能存取 poke-cheat）';
+    if (e && e.status === 409) return '409，檔案已被改過（sha 衝突），請重新整理頁面再試';
+    if (e && e.status === 422) return '422，資料不被接受' + (e.ghMessage ? '（' + e.ghMessage + '）' : '');
+    if (e && e.status) return 'HTTP ' + e.status + (e.ghMessage ? '，' + e.ghMessage : '');
+    return (e && e.message) ? e.message : '網路錯誤';
+  }
+  function errLine(e) { return '儲存失敗：' + errCore(e); }
+  function apiGet(path) {
+    return fetch(API + path + '?ref=' + BRANCH, { headers: headers(), cache: 'no-store' })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (body) {
+          if (!r.ok) throw ghError(r.status, body);
+          return body;
+        });
+      });
+  }
+  function apiPut(path, text, message) {
+    return apiGet(path).then(function (cur) {
+      return cur && cur.sha ? cur.sha : null;
+    }, function (e) {
+      if (e && e.status === 404) return null;
+      throw e;
+    }).then(function (sha) {
+      var payload = { message: message, content: b64encode(text), branch: BRANCH };
+      if (sha) payload.sha = sha;
+      return fetch(API + path, {
+        method: 'PUT',
+        headers: Object.assign({}, headers(), { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      }).then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (body) {
+          if (!r.ok) throw ghError(r.status, body);
+          return body;
+        });
+      });
+    });
+  }
+
+  function collect() {
     var feats = {};
     FEATURES.forEach(function (f) { feats[f[0]] = $('feat-' + f[0]).checked; });
-    var cfg = {
+    return {
       latestVersion: $('f-latest').value.trim(),
       minVersion: $('f-min').value.trim(),
       downloadUrl: $('f-dl').value.trim(),
@@ -136,14 +269,8 @@
       announcement: $('f-ann').value,
       features: feats,
       killSwitch: $('f-kill').checked,
-      updatedAt: withTime ? new Date().toISOString() : ($('preview').dataset.updatedAt || '')
+      updatedAt: new Date().toISOString()
     };
-    return cfg;
-  }
-  function render() {
-    var cfg = collect(false);
-    $('preview').textContent = JSON.stringify(cfg, null, 2);
-    $('preview').value = JSON.stringify(cfg, null, 2);
   }
   function apply(cfg) {
     if (!cfg || typeof cfg !== 'object') return;
@@ -156,54 +283,160 @@
     if (cfg.features) FEATURES.forEach(function (f) {
       if (typeof cfg.features[f[0]] === 'boolean') $('feat-' + f[0]).checked = cfg.features[f[0]];
     });
-    $('preview').dataset.updatedAt = cfg.updatedAt || '';
-    render();
   }
-  function say(t) { $('msg').textContent = t || ''; }
+  function readFileText(file) {
+    if (file && typeof file.text === 'function') return file.text();
+    return new Promise(function (resolve, reject) {
+      var rd = new FileReader();
+      rd.onload = function () { resolve(String(rd.result)); };
+      rd.onerror = function () { reject(new Error('檔案讀取失敗')); };
+      rd.readAsText(file);
+    });
+  }
+  function loadConfig() {
+    return apiGet(CONFIG_PATH).then(function (body) {
+      if (body && body.content) {
+        configSha = body.sha || null;
+        apply(JSON.parse(b64decode(body.content)));
+        say('已載入 GitHub 上現行的設定');
+      }
+    }).catch(function (e) {
+      say('讀取現行設定失敗：' + (e && e.status ? 'HTTP ' + e.status : '網路錯誤') + '，儲存時會重新取得', true);
+    });
+  }
+  function enterUnlocked() {
+    hide($('sec-unlock'));
+    hide($('sec-setup'));
+    sayLock('');
+    show($('main-form'));
+    loadConfig();
+  }
 
-  /* 進頁面先試著讀同資料夾的 config.json（本機 file:// 打開時會失敗, 就用檔案讀取） */
-  try {
-    fetch('config.json', { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
-    }).then(function (cfg) { apply(cfg); say('已載入同資料夾的 config.json'); })
-    .catch(function () { render(); });
-  } catch (e) { render(); }
+  /* 舊版把 token 明文存 localStorage 的做法已停用,一律清掉 */
+  try { localStorage.removeItem(OLD_TOKEN_KEY); } catch (e) {}
 
-  $('btn-load-file').addEventListener('click', function () { $('file-in').click(); });
-  $('file-in').addEventListener('change', function () {
-    var f = this.files && this.files[0];
-    if (!f) return;
-    var rd = new FileReader();
-    rd.onload = function () {
-      try { apply(JSON.parse(String(rd.result))); say('已讀取 ' + f.name); }
-      catch (e) { say('讀取失敗：不是合法的 JSON'); }
-    };
-    rd.readAsText(f);
-    this.value = '';
+  /* 開頁先偵測 repo 裡有沒有 token.enc.json (公開 repo,不需授權即可讀) */
+  sayLock('讀取中…');
+  apiGet(ENC_PATH).then(function (body) {
+    var parsed = null;
+    if (body && body.content) {
+      try { parsed = JSON.parse(b64decode(body.content)); } catch (e) { parsed = null; }
+    }
+    if (parsed && parsed.v === 1 && parsed.salt && parsed.iv && parsed.data) {
+      encObj = parsed;
+      sayLock('');
+      show($('sec-unlock'));
+      $('f-unlock-pw').focus();
+    } else {
+      sayLock('還沒有設定過，請先完成第一次設定。');
+      show($('sec-setup'));
+    }
+  }).catch(function (e) {
+    if (e && e.status === 404) {
+      sayLock('還沒有設定過，請先完成第一次設定。');
+    } else {
+      sayLock('讀取 token.enc.json 失敗：' + errCore(e) + '。可以改用下面的重設方式。', true);
+    }
+    show($('sec-setup'));
   });
 
-  $('btn-copy').addEventListener('click', function () {
-    var txt = JSON.stringify(collect(true), null, 2);
-    function done() { say('已複製 JSON'); }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(done, function () { say('複製失敗，請手動選取預覽內容'); });
-    } else { say('此瀏覽器不支援自動複製，請手動選取預覽內容'); }
+  /* ---------- 解鎖 ---------- */
+  function doUnlock() {
+    var pw = $('f-unlock-pw').value;
+    if (!pw) { sayLock('先輸入密碼', true); return; }
+    if (!encObj) { sayLock('密碼錯誤', true); return; }
+    var btn = $('btn-unlock');
+    btn.disabled = true;
+    sayLock('解鎖中…');
+    decryptToken(pw, encObj).then(function (plain) {
+      memToken = plain;
+      $('f-unlock-pw').value = '';
+      btn.disabled = false;
+      enterUnlocked();
+    }).catch(function () {
+      btn.disabled = false;
+      sayLock('密碼錯誤', true);
+    });
+  }
+  $('btn-unlock').addEventListener('click', doUnlock);
+  $('f-unlock-pw').addEventListener('keydown', function (ev) {
+    if (ev && ev.key === 'Enter') doUnlock();
   });
 
-  $('btn-download').addEventListener('click', function () {
-    var txt = JSON.stringify(collect(true), null, 2);
-    var blob = new Blob([txt], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'config.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
-    say('已下載 config.json，把它和新版 .user.js 放到 Pages 同一資料夾即可生效');
+  /* ---------- 重設入口 ---------- */
+  $('btn-reset-link').addEventListener('click', function () {
+    hide($('sec-unlock'));
+    sayLock('重設：貼上新的 token 並設定新密碼，會覆寫原本的 token.enc.json。');
+    show($('sec-setup'));
+    $('f-setup-token').focus();
   });
 
-  render();
+  /* ---------- 首次設定 / 重設 ---------- */
+  function doSetup() {
+    var tk = $('f-setup-token').value.trim();
+    var pw = $('f-setup-pw').value;
+    var pw2 = $('f-setup-pw2').value;
+    if (!tk) { sayLock('先貼上 GitHub token', true); return; }
+    if (!pw || pw.length < 8) { sayLock('密碼至少 8 個字，建議用更長、不好猜的一句話', true); return; }
+    if (pw !== pw2) { sayLock('兩次密碼不一致', true); return; }
+    var btn = $('btn-setup');
+    btn.disabled = true;
+    sayLock('加密並儲存中…');
+    encryptToken(pw, tk).then(function (enc) {
+      memToken = tk;   /* 接下來 PUT token.enc.json 用的就是這支 token 本人 */
+      return apiPut(ENC_PATH, JSON.stringify(enc, null, 2) + '\n', 'Save encrypted token via admin')
+        .then(function () { encObj = enc; });
+    }).then(function () {
+      $('f-setup-token').value = '';
+      $('f-setup-pw').value = '';
+      $('f-setup-pw2').value = '';
+      btn.disabled = false;
+      enterUnlocked();
+      say('已完成設定並解鎖 ' + new Date().toLocaleString());
+    }).catch(function (e) {
+      btn.disabled = false;
+      memToken = '';
+      sayLock('設定失敗：' + errCore(e), true);
+    });
+  }
+  $('btn-setup').addEventListener('click', doSetup);
+  $('f-setup-pw2').addEventListener('keydown', function (ev) {
+    if (ev && ev.key === 'Enter') doSetup();
+  });
+
+  /* ---------- 儲存 (同 TEST42 直接儲存) ---------- */
+  $('btn-save').addEventListener('click', function () {
+    if (!token()) { say('尚未解鎖，請重新整理頁面後輸入密碼', true); return; }
+    var btn = $('btn-save');
+    btn.disabled = true;
+    say('儲存中…');
+    var file = $('f-jsfile').files && $('f-jsfile').files[0];
+    var chain = Promise.resolve();
+    if (file) {
+      chain = chain.then(function () { return readFileText(file); }).then(function (text) {
+        var m = /@version\s+(\S+)/.exec(text);
+        var ver = m ? m[1] : '';
+        return apiPut(file.name, text, 'Upload ' + file.name + ' via admin').then(function () {
+          if (ver) $('f-latest').value = ver;
+          $('f-dl').value = PAGES + file.name;
+        });
+      });
+    }
+    chain.then(function () {
+      var cfg = collect();
+      return apiPut(CONFIG_PATH, JSON.stringify(cfg, null, 2) + '\n', 'Update config via admin')
+        .then(function (body) {
+          if (body && body.content && body.content.sha) configSha = body.content.sha;
+          return cfg;
+        });
+    }).then(function () {
+      say('已儲存 ' + new Date().toLocaleString());
+    }).catch(function (e) {
+      say(errLine(e), true);
+    }).then(function () {
+      btn.disabled = false;
+    });
+  });
 })();
 </script>
 </body>
