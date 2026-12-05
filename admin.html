@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外掛後台管理</title>
+<style>
+  :root{
+    --ink:#1c2430; --muted:#5b6572; --line:#d8dde3; --bg:#f7f8f7; --card:#ffffff;
+    --accent:#486040; --accent-ink:#ffffff; --warn:#a33b2e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.6 -apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 56px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
+  h1{font-size:24px;margin:0 0 4px;letter-spacing:.02em}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:18px;margin-bottom:16px}
+  h2{font-size:16px;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .row label{flex:0 0 118px;color:var(--ink)}
+  .row input[type=text]{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);
+    border-radius:6px;font-size:14px;background:#fff;color:var(--ink)}
+  .row input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .feat{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+  .feat label{display:flex;align-items:center;gap:8px;padding:7px 0;cursor:pointer}
+  .switch{margin:4px 0 2px;padding:12px;border:1px solid var(--line);border-radius:8px}
+  .switch label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+  .switch small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+  .danger{border-color:var(--warn)}
+  .danger label{color:var(--warn)}
+  input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+  .danger input[type=checkbox]{accent-color:var(--warn)}
+  .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+  button{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);
+    border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button:active{transform:translateY(1px)}
+  textarea{width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;
+    padding:12px;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;
+    background:#fbfbf9;color:var(--ink);resize:vertical}
+  .note{color:var(--muted);font-size:13px}
+  .note li{margin:5px 0}
+  #msg{font-size:13px;color:var(--accent);min-height:20px;margin-top:8px}
+  @media (max-width:560px){ .feat{grid-template-columns:1fr} .row label{flex-basis:92px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>外掛後台管理</h1>
+    <p>編輯遠端設定 config.json。純前端頁面，不含任何帳號、密碼或金鑰。</p>
+  </header>
+
+  <section>
+    <h2>版本與連結</h2>
+    <div class="row"><label for="f-latest">最新版本</label><input type="text" id="f-latest" placeholder="例如 8.6.0"></div>
+    <div class="row"><label for="f-min">最低可用版本</label><input type="text" id="f-min" placeholder="例如 8.5.5"></div>
+    <div class="row"><label for="f-dl">主檔下載網址</label><input type="text" id="f-dl" placeholder="https://…/8.6.0.user.js"></div>
+    <div class="row"><label for="f-sentinel">前哨下載網址</label><input type="text" id="f-sentinel" placeholder="https://…/sentinel.user.js"></div>
+    <div class="row"><label for="f-ann">公告文字</label><input type="text" id="f-ann" placeholder="留空就不顯示"></div>
+  </section>
+
+  <section>
+    <h2>功能總開關</h2>
+    <div class="feat" id="feat-box"></div>
+    <div class="switch danger">
+      <label><input type="checkbox" id="f-kill"> 全域停用（killSwitch）</label>
+      <small>打開後，所有使用者的外掛功能會全部停用，面板開關按了也不會生效。只在出大事時用。</small>
+    </div>
+  </section>
+
+  <section>
+    <h2>產生與下載</h2>
+    <div class="btns">
+      <button type="button" id="btn-load-file">讀取現有 config.json</button>
+      <input type="file" id="file-in" accept=".json,application/json" hidden>
+      <button type="button" id="btn-copy">複製 JSON</button>
+      <button type="button" class="primary" id="btn-download">下載 config.json</button>
+    </div>
+    <div id="msg"></div>
+    <p class="note">預覽（下載的內容就是這份；updatedAt 會在下載時自動填入當下時間）：</p>
+    <textarea id="preview" readonly></textarea>
+  </section>
+
+  <section>
+    <h2>怎麼生效</h2>
+    <ul class="note">
+      <li>把下載好的 <b>config.json</b> 和新版 <b>.user.js</b> 主檔（以及前哨檔）放到 GitHub Pages 的同一個資料夾，推上去就生效，不用重裝。</li>
+      <li>外掛每次啟動會自己去讀 config.json：改公告、關功能、推新版提示，都只改這一份檔案就好。</li>
+      <li>downloadUrl / sentinelUrl 要指到 Pages 上實際的檔案網址，檔名對不上就不會提示更新。</li>
+      <li>這個頁面只是產生 config.json 的工具，本身不需要上傳；要上傳也可以，放在同一資料夾即可。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var FEATURES = [
+    ['invincible', '無敵'],
+    ['multiplier', '傷害倍增'],
+    ['magnet', '自動撿（磁鐵）'],
+    ['autoplay', '自動玩'],
+    ['noCooldown', '無冷卻'],
+    ['speed', '倍速'],
+    ['questClaim', '領取任務獎勵'],
+    ['migrate', '全角色上雲端']
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var featBox = $('feat-box');
+  FEATURES.forEach(function (f) {
+    var lab = document.createElement('label');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.id = 'feat-' + f[0]; cb.checked = true;
+    cb.addEventListener('change', render);
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + f[1]));
+    featBox.appendChild(lab);
+  });
+  ['f-latest','f-min','f-dl','f-sentinel','f-ann','f-kill'].forEach(function (id) {
+    $(id).addEventListener('input', render);
+    $(id).addEventListener('change', render);
+  });
+
+  function collect(withTime) {
+    var feats = {};
+    FEATURES.forEach(function (f) { feats[f[0]] = $('feat-' + f[0]).checked; });
+    var cfg = {
+      latestVersion: $('f-latest').value.trim(),
+      minVersion: $('f-min').value.trim(),
+      downloadUrl: $('f-dl').value.trim(),
+      sentinelUrl: $('f-sentinel').value.trim(),
+      announcement: $('f-ann').value,
+      features: feats,
+      killSwitch: $('f-kill').checked,
+      updatedAt: withTime ? new Date().toISOString() : ($('preview').dataset.updatedAt || '')
+    };
+    return cfg;
+  }
+  function render() {
+    var cfg = collect(false);
+    $('preview').textContent = JSON.stringify(cfg, null, 2);
+    $('preview').value = JSON.stringify(cfg, null, 2);
+  }
+  function apply(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    $('f-latest').value = cfg.latestVersion || '';
+    $('f-min').value = cfg.minVersion || '';
+    $('f-dl').value = cfg.downloadUrl || '';
+    $('f-sentinel').value = cfg.sentinelUrl || '';
+    $('f-ann').value = cfg.announcement || '';
+    $('f-kill').checked = !!cfg.killSwitch;
+    if (cfg.features) FEATURES.forEach(function (f) {
+      if (typeof cfg.features[f[0]] === 'boolean') $('feat-' + f[0]).checked = cfg.features[f[0]];
+    });
+    $('preview').dataset.updatedAt = cfg.updatedAt || '';
+    render();
+  }
+  function say(t) { $('msg').textContent = t || ''; }
+
+  /* 進頁面先試著讀同資料夾的 config.json（本機 file:// 打開時會失敗, 就用檔案讀取） */
+  try {
+    fetch('config.json', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (cfg) { apply(cfg); say('已載入同資料夾的 config.json'); })
+    .catch(function () { render(); });
+  } catch (e) { render(); }
+
+  $('btn-load-file').addEventListener('click', function () { $('file-in').click(); });
+  $('file-in').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try { apply(JSON.parse(String(rd.result))); say('已讀取 ' + f.name); }
+      catch (e) { say('讀取失敗：不是合法的 JSON'); }
+    };
+    rd.readAsText(f);
+    this.value = '';
+  });
+
+  $('btn-copy').addEventListener('click', function () {
+    var txt = JSON.stringify(collect(true), null, 2);
+    function done() { say('已複製 JSON'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, function () { say('複製失敗，請手動選取預覽內容'); });
+    } else { say('此瀏覽器不支援自動複製，請手動選取預覽內容'); }
+  });
+
+  $('btn-download').addEventListener('click', function () {
+    var txt = JSON.stringify(collect(true), null, 2);
+    var blob = new Blob([txt], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'config.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    say('已下載 config.json，把它和新版 .user.js 放到 Pages 同一資料夾即可生效');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
