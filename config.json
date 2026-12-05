@@ -1,0 +1,19 @@
+{
+  "latestVersion": "8.6.0",
+  "minVersion": "8.5.5",
+  "downloadUrl": "https://tiany990628.github.io/poke-cheat/8.6.0.user.js",
+  "sentinelUrl": "https://tiany990628.github.io/poke-cheat/sentinel.user.js",
+  "announcement": "",
+  "features": {
+    "invincible": true,
+    "multiplier": true,
+    "magnet": true,
+    "autoplay": true,
+    "noCooldown": true,
+    "speed": true,
+    "questClaim": true,
+    "migrate": true
+  },
+  "killSwitch": false,
+  "updatedAt": "2026-12-05T20:34:00+08:00"
+}
