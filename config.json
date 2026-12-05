@@ -1,7 +1,7 @@
 {
-  "latestVersion": "8.6.5",
+  "latestVersion": "8.6.7",
   "minVersion": "8.5.5",
-  "downloadUrl": "https://tiany990628.github.io/poke-cheat/8.6.5.user.js",
+  "downloadUrl": "https://tiany990628.github.io/poke-cheat/8.6.7.user.js",
   "sentinelUrl": "https://tiany990628.github.io/poke-cheat/sentinel.user.js",
   "announcement": "",
   "features": {
@@ -15,5 +15,5 @@
     "migrate": true
   },
   "killSwitch": false,
-  "updatedAt": "2026-12-05T22:35:00+08:00"
+  "updatedAt": "2026-12-06T00:55:00+08:00"
 }
