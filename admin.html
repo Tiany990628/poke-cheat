@@ -133,8 +133,8 @@
   ];
   var $ = function (id) { return document.getElementById(id); };
   var configSha = null;
-  var memToken = '';   /* 解出的 token 只放記憶體,不寫任何儲存 */
-  var encObj = null;   /* token.enc.json 的加密結構 */
+  var memToken = '';    
+  var encObj = null;    
 
   var featBox = $('feat-box');
   FEATURES.forEach(function (f) {
@@ -166,7 +166,7 @@
     return h;
   }
 
-  /* ---------- base64 (bytes <-> 字串) ---------- */
+   
   function bytesToB64(bytes) {
     var bin = '';
     var CHUNK = 0x8000;
@@ -184,7 +184,7 @@
   function b64encode(str) { return bytesToB64(new TextEncoder().encode(str)); }
   function b64decode(b64) { return new TextDecoder().decode(b64ToBytes(b64)); }
 
-  /* ---------- WebCrypto: PBKDF2 -> AES-256-GCM ---------- */
+   
   function deriveKey(password, salt) {
     return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
       .then(function (base) {
@@ -312,10 +312,10 @@
     loadConfig();
   }
 
-  /* 舊版把 token 明文存 localStorage 的做法已停用,一律清掉 */
+   
   try { localStorage.removeItem(OLD_TOKEN_KEY); } catch (e) {}
 
-  /* 開頁先偵測 repo 裡有沒有 token.enc.json (公開 repo,不需授權即可讀) */
+   
   sayLock('讀取中…');
   apiGet(ENC_PATH).then(function (body) {
     var parsed = null;
@@ -340,7 +340,7 @@
     show($('sec-setup'));
   });
 
-  /* ---------- 解鎖 ---------- */
+   
   function doUnlock() {
     var pw = $('f-unlock-pw').value;
     if (!pw) { sayLock('先輸入密碼', true); return; }
@@ -363,7 +363,7 @@
     if (ev && ev.key === 'Enter') doUnlock();
   });
 
-  /* ---------- 重設入口 ---------- */
+   
   $('btn-reset-link').addEventListener('click', function () {
     hide($('sec-unlock'));
     sayLock('重設：貼上新的 token 並設定新密碼，會覆寫原本的 token.enc.json。');
@@ -371,7 +371,7 @@
     $('f-setup-token').focus();
   });
 
-  /* ---------- 首次設定 / 重設 ---------- */
+   
   function doSetup() {
     var tk = $('f-setup-token').value.trim();
     var pw = $('f-setup-pw').value;
@@ -383,7 +383,7 @@
     btn.disabled = true;
     sayLock('加密並儲存中…');
     encryptToken(pw, tk).then(function (enc) {
-      memToken = tk;   /* 接下來 PUT token.enc.json 用的就是這支 token 本人 */
+      memToken = tk;    
       return apiPut(ENC_PATH, JSON.stringify(enc, null, 2) + '\n', 'Save encrypted token via admin')
         .then(function () { encObj = enc; });
     }).then(function () {
@@ -404,7 +404,7 @@
     if (ev && ev.key === 'Enter') doSetup();
   });
 
-  /* ---------- 儲存 (同 TEST42 直接儲存) ---------- */
+   
   $('btn-save').addEventListener('click', function () {
     if (!token()) { say('尚未解鎖，請重新整理頁面後輸入密碼', true); return; }
     var btn = $('btn-save');
