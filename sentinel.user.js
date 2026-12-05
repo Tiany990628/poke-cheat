@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokéSurvivor 外掛前哨 (先裝這支)
 // @namespace    poke-cheat
-// @version      8.5.5
+// @version      8.5.6
 // @description  PokéSurvivor 外掛的前哨攔截: 搶先封鎖原版標籤, 主程式隨後接手。請先裝這支、再裝主程式; 只裝主程式也能動 (舊行為), 只裝這支則 15 秒後自動放行原版。
 // @match        https://pokesurvivor.com/*
 // @run-at       document-start
@@ -56,7 +56,7 @@
   if (window.top !== window.self) return;
   var E = window.__PC_EARLY = window.__PC_EARLY || {};
   if (E.armed || E.dup) return;
-  E.ver = '8.5.2';
+  E.ver = '8.5.6';
    
   try {
     var yt = +localStorage.getItem('pc.yield.v832') || 0;
@@ -129,11 +129,10 @@
     try {
       document.addEventListener('beforeload', function (ev) {
         var u = (ev && ev.url) || '';
-        if (!u || u.indexOf('app.min.js') < 0 || E.src) return;
+        if (!u || u.indexOf('app.min.js') < 0 || E.src || E.released) return;
         try { ev.preventDefault(); } catch (e) {}
-        if (E.blUrl) return;
         try { E.blUrl = new URL(u, document.baseURI).href; } catch (e) { return; }
-        setTimeout(function () { if (!E.src && E.blUrl) claimCatch(E.blUrl, 'beforeload'); }, 250);
+        claimCatch(E.blUrl, 'beforeload');
       }, true);
     } catch (e) {}
     try {
