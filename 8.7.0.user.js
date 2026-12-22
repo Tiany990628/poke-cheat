@@ -1,11 +1,10 @@
 // ==UserScript==
-// @name         PokeSurvivor
-// @namespace    poke-cheat
-// @version      8.7.0
-// @description  PokéSurvivor 外掛: 無敵、傷害倍增、全圖磁鐵、自動玩, 以及金幣/轉蛋券存檔修改。請先用訪客或小帳測試。注意: Tampermonkey 裡只留這一支, 舊版請刪除 (並存會互相干擾)。
-// @match        https://pokesurvivor.com/*
-// @run-at       document-start
-// @grant        none
+// @name PokéSurvivor 面板
+// @namespace poke-cheat
+// @version 8.7.0
+// @match https://pokesurvivor.com/*
+// @run-at document-start
+// @grant none
 // ==/UserScript==
  
 
