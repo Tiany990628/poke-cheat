@@ -1084,6 +1084,7 @@
         out = out.replace(p.re, function (m, g1, g2, g3, g4) {
           n++;
           if (p.name === 'Judgment暴露') return g4 ? "get 'fighting'(){window.__PC_JUDGMENT=this;return'fight'===" + g4 + ";}" : "get 'fighting'(){window.__PC_JUDGMENT=this;const " + g1 + "=" + g2 + ";return " + g1 + "(0x1f6)===" + g3 + ";}";
+          if (p.name === '磁鐵+玩家暴露') return "this['magnet']=(window.__PC&&window.__PC.magnet?0x2710:0x4e)*(" + g1 + "['magnetMul']||0x1),window.__PC_PLAYER=this";
           if (p.name === '玩家暴露2') return "get 'player'(){window.__PC_PLAYER=" + g1 + ";try{if(typeof b!=='undefined'&&b)window.__PC_MODULES=b;}catch(e){}return " + g1 + ";}";
           if (p.cap === 'save') return "get 'save'(){window.__PC_LIVE_SAVE=" + g1 + ";window.__PC_LIVE_SAVE_AT=Date.now();return " + g1 + ";}";
           if (p.cap === 'guest') return "get 'guest'(){window.__PC_GUEST=" + g1 + ";return " + g1 + ";}";
